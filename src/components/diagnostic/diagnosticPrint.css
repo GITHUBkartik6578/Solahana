@@ -1,0 +1,47 @@
+/*
+ * Wealth & Financial Architecture Diagnostic: print layout. Every rule is scoped to a page that contains the scorecard
+ * (body:has(.diag-report)), so no other page of the site prints differently. The Navbar, footer and chat are hidden only
+ * in print; their code is not touched.
+ */
+.diag-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body:has(.diag-report) {
+    background: #fff !important;
+  }
+
+  body:has(.diag-report) #root > div > *:not(main),
+  body:has(.diag-report) main > *:not(.kundli-page),
+  body:has(.diag-report) .kundli-noprint {
+    display: none !important;
+  }
+
+  body:has(.diag-report) .kundli-page {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+
+  .diag-report .diag-print-only {
+    display: block;
+  }
+
+  .diag-report .diag-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  /* keep the navy score card's colours when printed */
+  .diag-report * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
