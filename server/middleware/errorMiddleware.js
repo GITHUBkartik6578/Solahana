@@ -1,6 +1,15 @@
 import ApiError from '../utils/ApiError.js';
 
 /**
+ * True on any server the public can reach. Render sets RENDER on its services, so a hosted server counts as public even
+ * when its NODE_ENV says "development"; there the client never gets a stack trace or the text of an internal error.
+ */
+export const isPublicServer = () => process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+
+/** A stack trace goes back in the response only when developing on your own machine. */
+export const showStack = () => process.env.NODE_ENV === 'development' && !isPublicServer();
+
+/**
  * Handle 404 Not Found Routes
  */
 export const notFound = (req, res, next) => {
@@ -35,7 +44,7 @@ export const errorHandler = (err, req, res, next) => {
     const statusCode = error.statusCode && error.statusCode !== 200 ? error.statusCode : 500;
     // Never leak internal error text (DB driver messages, stack details) to clients in production.
     const message =
-      statusCode >= 500 && process.env.NODE_ENV === 'production'
+      statusCode >= 500 && isPublicServer()
         ? 'Internal Server Error'
         : error.message || 'Internal Server Error';
     if (statusCode >= 500) console.error('[Server Error]', err);
@@ -47,7 +56,7 @@ export const errorHandler = (err, req, res, next) => {
     success: false,
     message: error.message || 'An error occurred',
     errors: error.errors || [],
-    ...(process.env.NODE_ENV === 'development' && { stack: error.stack }),
+    ...(showStack() && { stack: error.stack }),
   };
 
   res.status(error.statusCode || 500).json(response);
