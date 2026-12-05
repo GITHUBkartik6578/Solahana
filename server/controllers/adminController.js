@@ -8,6 +8,7 @@ import Blog from '../models/Blog.js';
 import Newsletter from '../models/Newsletter.js';
 import HealthCheckLead from '../models/HealthCheckLead.js';
 import escapeRegex from '../utils/escapeRegex.js';
+import { buildAdminAnalytics } from '../utils/adminAnalytics.js';
 
 /**
  * @desc    Get Admin Analytics Stats (counts)
@@ -54,6 +55,22 @@ export const getAdminStats = asyncHandler(async (req, res) => {
       'Admin analytics stats retrieved successfully'
     )
   );
+});
+
+/**
+ * @desc    Breakdowns and 12-week trends for the dashboard sections (counts only: no names, emails, phones or messages)
+ * @route   GET /api/admin/analytics
+ * @access  Private (Admin / Advisor Only)
+ */
+export const getAdminAnalytics = asyncHandler(async (req, res) => {
+  // Only the fields the counts need are read; personal details are never selected.
+  const [consultations, users, subscribers, blogs] = await Promise.all([
+    Consultation.find({}, 'status goal consultationMode preferredTime city createdAt').lean(),
+    User.find({}, 'role city isVerified isActive lastLogin createdAt').lean(),
+    Newsletter.find({}, 'status source createdAt').lean(),
+    Blog.find({}, 'status isPublished category publishedAt createdAt').lean(),
+  ]);
+  res.status(200).json(new ApiResponse(200, buildAdminAnalytics({ consultations, users, subscribers, blogs }), 'Admin analytics retrieved'));
 });
 
 /**

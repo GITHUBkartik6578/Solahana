@@ -52,6 +52,41 @@ const resultSchema = new mongoose.Schema(
   { _id: false }
 );
 
+/** The share consent ticked on the diagnostic scorecard, with the version and hash of the exact wording shown. */
+const shareConsentSchema = new mongoose.Schema(
+  {
+    share: { type: Boolean, required: true },
+    textVersion: { type: String, required: true, trim: true, maxlength: 40 },
+    textHash: { type: String, required: true, trim: true, maxlength: 64 },
+    acceptedAt: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
+const pillar = { type: Number, required: true, min: 0, max: 20 };
+const pick = { type: Number, required: true, min: 0, max: 3 };
+
+/**
+ * A scorecard from the Wealth & Financial Architecture Diagnostic, stored only when the person ticked the share consent.
+ * Only the profile, the option number chosen for each question and the scores the server recalculated from them: no
+ * amount and no free text. Added to the person's contact row (schemaVersion 3).
+ */
+const diagnosticSchema = new mongoose.Schema(
+  {
+    version: { type: String, required: true, trim: true, maxlength: 20 },
+    profile: { type: String, required: true, enum: ['salaried', 'business', 'hni', 'early'] },
+    picks: {
+      q1: pick, q2: pick, q3: pick, q4: pick, q5: pick, q6: pick, q7: pick, q8: pick, q9: pick, q10: pick,
+    },
+    pillars: { liquidity: pillar, protection: pillar, consolidation: pillar, growth: pillar, legacy: pillar },
+    total: { type: Number, required: true, min: 0, max: 100 },
+    tier: { type: String, required: true, enum: ['I', 'II', 'III'] },
+    consent: { type: shareConsentSchema, required: true },
+    sharedAt: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 /**
  * One row per callback request from the Financial Health Check-up (schemaVersion 2). Older rows (schemaVersion 1, or no
  * schemaVersion) come from the earlier 6-question check and keep their own fields; they are shown as "Legacy 6-question".
@@ -76,6 +111,8 @@ const healthCheckLeadSchema = new mongoose.Schema(
     // New (schemaVersion 2)
     consent: { type: consentSchema, default: undefined },
     result: { type: resultSchema, default: undefined },
+    // The diagnostic scorecard, only when the person chose to share it (added to their contact row)
+    diagnostic: { type: diagnosticSchema, default: undefined },
     // When the record is due for deletion (24 months after the request). Only new rows carry it.
     deleteAfter: { type: Date, default: null },
 

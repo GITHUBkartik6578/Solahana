@@ -2,8 +2,9 @@ import { z } from 'zod';
 // The scoring rules, the allowed consent texts and the score-consistency check live in one shared pure module
 // (plain ESM, no imports besides a sibling helper), so the server cannot drift from what the browser calculated.
 import {
-  CONSENT_TEXTS,
+  CALLBACK_CONSENT_VERSIONS,
   SCORING_VERSION,
+  SHARE_CONSENT_VERSION,
   BAND_IDS,
   START_CONSENT_VERSION,
   checkLeadResult,
@@ -12,6 +13,7 @@ import {
   normalizeEmail,
   normalizePhone,
 } from '../../src/utils/financialHealthCheck.js';
+import { isValidPicks, PROFILE_KEYS, QUESTION_IDS } from '../../src/utils/diagnostic/diagnosticData.js';
 
 const points = (message) => z.number({ error: message }).int({ error: message });
 
@@ -38,7 +40,7 @@ export const submitHealthCheckSchema = z.strictObject({
       callback: z.literal(true, { error: 'Please tick the consent box to request a callback.' }),
       textVersion: z
         .string({ error: 'Unknown consent text version.' })
-        .refine((v) => Object.hasOwn(CONSENT_TEXTS, v), 'Unknown consent text version.'),
+        .refine((v) => CALLBACK_CONSENT_VERSIONS.includes(v), 'Unknown consent text version.'),
     },
     { error: 'Please tick the consent box to request a callback.' }
   ),
@@ -99,3 +101,32 @@ export const startHealthCheckSchema = z.strictObject({
     { error: 'Please tick the consent box to continue.' }
   ),
 });
+
+const pick = z.number({ error: 'Invalid answer.' }).int({ error: 'Invalid answer.' }).min(0, 'Invalid answer.').max(3, 'Invalid answer.');
+
+/**
+ * A scorecard shared from the Wealth & Financial Architecture Diagnostic, after the person ticked the share consent. Only
+ * the profile and the option number chosen for each question are accepted (no score, no amount, no free text): the
+ * server recalculates the pillar scores, total and tier from them. The mobile number must match the contact row that the
+ * scorecard is added to.
+ */
+export const shareDiagnosticSchema = z.strictObject({
+  phone: z
+    .string({ error: 'Please enter a valid 10-digit mobile number.' })
+    .transform(normalizePhone)
+    .refine(isValidMobile, 'Please enter a valid 10-digit mobile number.'),
+  profile: z.enum(PROFILE_KEYS, { error: 'Invalid profile.' }),
+  picks: z
+    .strictObject(Object.fromEntries(QUESTION_IDS.map((id) => [id, pick])), { error: 'Invalid answers.' })
+    .refine(isValidPicks, 'Invalid answers.'),
+  consent: z.strictObject(
+    {
+      share: z.literal(true, { error: 'Please tick the box to share your scorecard.' }),
+      textVersion: z.literal(SHARE_CONSENT_VERSION, { error: 'Unknown consent text version.' }),
+    },
+    { error: 'Please tick the box to share your scorecard.' }
+  ),
+});
+
+/** The id in /api/health-check/:id/diagnostic must look like a MongoDB id before any lookup is made. */
+export const leadIdSchema = z.string().regex(/^[0-9a-f]{24}$/i, 'Not found.');

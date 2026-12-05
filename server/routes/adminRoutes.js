@@ -6,6 +6,7 @@ import {
 } from '../controllers/consultationController.js';
 import {
   getAdminStats,
+  getAdminAnalytics,
   getAllUsersAdmin,
   updateUserRole,
   deleteUserAdmin,
@@ -32,6 +33,7 @@ router.use(protect, admin);
 
 // Analytics Stats Endpoint
 router.get('/stats', getAdminStats);
+router.get('/analytics', getAdminAnalytics);
 
 // Consultation Management Endpoints
 router.get('/consultations', getAllConsultations);

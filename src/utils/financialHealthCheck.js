@@ -31,7 +31,13 @@ export const CONSENT_TEXTS = Object.freeze({
     'I agree that Solahana may call me on the mobile number above about my Financial Kundli, and that my name, number and financial health score are stored for this purpose for up to 24 months. I have read the Privacy Policy.',
   'hc-start-consent-v1':
     'I agree that Solahana may contact me by phone, WhatsApp or email about my Financial Health Check-up, and that my name, mobile number and email address are stored for this purpose for up to 24 months. I have read the Privacy Policy.',
+  'hc-diagnostic-share-v1':
+    'I agree to share my scorecard with Solahana: my profile, the option I chose for each question, my five pillar scores, my total score and my tier. A Solahana planner may use it to contact me by phone, WhatsApp or email about my Financial Health Check-up. It is stored with my contact details for up to 24 months. I have read the Privacy Policy.',
 });
+/** Consent ticked on the scorecard to share it with Solahana (nothing about the answers is shared without this tick). */
+export const SHARE_CONSENT_VERSION = 'hc-diagnostic-share-v1';
+/** The consent versions a callback request may carry (the start and share wordings belong to their own requests). */
+export const CALLBACK_CONSENT_VERSIONS = Object.freeze(['hc-consent-v1', 'kundli-consent-v1']);
 
 export const CATEGORY_IDS = Object.freeze(['emi', 'term', 'emergency', 'investment', 'health', 'overlap', 'shielding']);
 

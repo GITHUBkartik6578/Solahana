@@ -275,6 +275,33 @@ const CATALOG = {
   },
 };
 
+/** The version of these questions and this scoring, stored with every shared scorecard. */
+export const DIAGNOSTIC_VERSION = 'wfad-v1';
+export const QUESTION_IDS = Object.freeze(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10']);
+export const TIER_IDS = Object.freeze(['I', 'II', 'III']);
+
+/** How many options each question has (the same for every profile). */
+export const OPTION_COUNTS = Object.freeze(Object.fromEntries(getQuestionsForProfile('salaried').map((q) => [q.id, q.options.length])));
+
+/** True when picks holds exactly q1..q10, each a whole option index that exists for that question. */
+export function isValidPicks(picks) {
+  if (!picks || typeof picks !== 'object' || Array.isArray(picks)) return false;
+  const keys = Object.keys(picks);
+  if (keys.length !== QUESTION_IDS.length || !QUESTION_IDS.every((id) => keys.includes(id))) return false;
+  return QUESTION_IDS.every((id) => Number.isInteger(picks[id]) && picks[id] >= 0 && picks[id] < OPTION_COUNTS[id]);
+}
+
+/**
+ * The scorecard worked out from the profile and the option chosen for each question. The browser and the server both use
+ * this, so a shared scorecard is always recalculated on the server from the choices, never trusted as sent.
+ */
+export function scorecardFromPicks(profileKey, picks) {
+  const questions = getQuestionsForProfile(profileKey);
+  const points = Object.fromEntries(questions.map((q) => [q.id, q.options[picks[q.id]].score]));
+  const { pillars, total } = scoreDiagnostic(points);
+  return { points, pillars, total, tier: tierFor(total, profileKey).id };
+}
+
 /** The three lowest-scoring pillars (ties keep the pillar order), each with its recommendation. */
 export function topRecommendations(pillars, profileKey) {
   const wide = isWide(profileKey);

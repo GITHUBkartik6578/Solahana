@@ -3,7 +3,11 @@ import asyncHandler from '../utils/asyncHandler.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import HealthCheckLead from '../models/HealthCheckLead.js';
 import escapeRegex from '../utils/escapeRegex.js';
+import ApiError from '../utils/ApiError.js';
 import { CONSENT_TEXTS, RETENTION_MONTHS } from '../../src/utils/financialHealthCheck.js';
+import { DIAGNOSTIC_VERSION, QUESTION_IDS, scorecardFromPicks } from '../../src/utils/diagnostic/diagnosticData.js';
+import { leadIdSchema } from '../validations/healthCheckValidation.js';
+import { buildHealthStats } from '../utils/healthCheckStats.js';
 
 /** `date` plus whole calendar months in UTC, keeping the day of the month (clamped to the last day of a shorter month). */
 export const addMonthsUtc = (date, months) => {
@@ -116,9 +120,9 @@ export const getHealthChecks = asyncHandler(async (req, res) => {
   const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
 
   const total = await HealthCheckLead.countDocuments(query);
-  // The consent hash is an internal integrity value: it stays in the database but is never sent to the admin dashboard.
+  // The consent hashes are internal integrity values: they stay in the database but are never sent to the admin dashboard.
   const entries = await HealthCheckLead.find(query)
-    .select({ 'consent.textHash': 0 })
+    .select({ 'consent.textHash': 0, 'diagnostic.consent.textHash': 0 })
     .sort({ createdAt: -1 })
     .skip((pageNum - 1) * limitNum)
     .limit(limitNum);
@@ -126,4 +130,60 @@ export const getHealthChecks = asyncHandler(async (req, res) => {
   res
     .status(200)
     .json(new ApiResponse(200, { total, totalPages: Math.ceil(total / limitNum) || 1, currentPage: pageNum, entries }, 'Health check entries retrieved'));
+});
+
+/** A scorecard can be added to a contact row for this long after the row was created (the same visit, with room to spare). */
+export const SHARE_WINDOW_DAYS = 30;
+
+/**
+ * The diagnostic part stored when someone shares their scorecard. The pillar scores, total and tier are recalculated here
+ * from the profile and the chosen options (the shared scoring module), never copied from the request; the consent time
+ * is the server's and the consent record carries the hash of the exact share wording.
+ */
+export const buildDiagnosticDocument = (body, now = new Date()) => {
+  const card = scorecardFromPicks(body.profile, body.picks);
+  return {
+    version: DIAGNOSTIC_VERSION,
+    profile: body.profile,
+    picks: Object.fromEntries(QUESTION_IDS.map((id) => [id, body.picks[id]])),
+    pillars: { ...card.pillars },
+    total: card.total,
+    tier: card.tier,
+    consent: {
+      share: true,
+      textVersion: body.consent.textVersion,
+      textHash: hashConsentText(body.consent.textVersion),
+      acceptedAt: now,
+    },
+    sharedAt: now,
+  };
+};
+
+/**
+ * @desc    Add a shared diagnostic scorecard to the contact row made when the person started (only with the share consent)
+ * @route   POST /api/health-check/:id/diagnostic
+ * @access  Public (the row id from the start response and the same mobile number are both needed)
+ */
+export const shareDiagnostic = asyncHandler(async (req, res) => {
+  const id = leadIdSchema.safeParse(req.params.id);
+  if (!id.success) throw new ApiError(404, 'Not found.');
+  const now = new Date();
+  const lead = await HealthCheckLead.findOne({ _id: id.data, schemaVersion: 3, phone: req.body.phone });
+  // The same answer for a wrong id, a wrong number or an old row, so nothing can be learnt by guessing
+  if (!lead || now - lead.createdAt > SHARE_WINDOW_DAYS * 24 * 60 * 60 * 1000) throw new ApiError(404, 'Not found.');
+  lead.diagnostic = buildDiagnosticDocument(req.body, now);
+  lead.status = 'completed';
+  lead.completedAt = now;
+  await lead.save();
+  res.status(200).json(new ApiResponse(200, { id: lead._id }, 'Scorecard shared'));
+});
+
+/**
+ * @desc    Counts, trends and the most common problems across all Health Check rows (no names, numbers or emails)
+ * @route   GET /api/health-check/stats
+ * @access  Private/Admin
+ */
+export const getHealthCheckStats = asyncHandler(async (req, res) => {
+  const rows = await HealthCheckLead.find({}, 'createdAt status schemaVersion result.score result.band diagnostic.profile diagnostic.picks diagnostic.pillars diagnostic.total diagnostic.tier diagnostic.sharedAt').lean();
+  res.status(200).json(new ApiResponse(200, buildHealthStats(rows), 'Health check stats retrieved'));
 });

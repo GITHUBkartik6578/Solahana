@@ -63,7 +63,7 @@ describe('getHealthChecks (admin list)', () => {
   beforeEach(() => vi.clearAllMocks());
   const res = () => { const r = {}; r.status = vi.fn(() => r); r.json = vi.fn(() => r); return r; };
 
-  it('asks the database to leave out consent.textHash and still returns the rows', async () => {
+  it('asks the database to leave out both consent hashes and still returns the rows', async () => {
     const rows = [{ fullName: 'Asha Rao', consent: { callback: true, textVersion: 'hc-consent-v1' } }];
     const calls = [];
     const chain = {};
@@ -74,8 +74,8 @@ describe('getHealthChecks (admin list)', () => {
     const r = res(); const next = vi.fn();
     getHealthChecks({ query: {} }, r, next);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(chain.select).toHaveBeenCalledWith({ 'consent.textHash': 0 });
-    expect(calls[0]).toEqual(['select', { 'consent.textHash': 0 }]);
+    expect(chain.select).toHaveBeenCalledWith({ 'consent.textHash': 0, 'diagnostic.consent.textHash': 0 });
+    expect(calls[0]).toEqual(['select', { 'consent.textHash': 0, 'diagnostic.consent.textHash': 0 }]);
     expect(r.status).toHaveBeenCalledWith(200);
     expect(JSON.stringify(r.json.mock.calls[0][0])).not.toMatch(/textHash/);
     expect(r.json.mock.calls[0][0].data.entries).toEqual(rows);
