@@ -10,6 +10,7 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 // Route Imports
 import healthRoutes from './routes/healthRoutes.js';
+import { trustProxyHops } from './utils/trustProxy.js';
 import authRoutes from './routes/authRoutes.js';
 import consultationRoutes from './routes/consultationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
@@ -25,10 +26,9 @@ const app = express();
 
 // Render/Vercel/most PaaS hosts sit behind a reverse proxy. Without this, every visitor shares the
 // proxy's IP and the rate limiters below would throttle all users together.
-if (process.env.NODE_ENV === 'production') {
-  const hops = Number(process.env.TRUST_PROXY_HOPS || 1);
-  app.set('trust proxy', Number.isFinite(hops) ? hops : 1);
-}
+// On Render this applies even when NODE_ENV is not "production" (see utils/trustProxy.js).
+const proxyHops = trustProxyHops();
+if (proxyHops) app.set('trust proxy', proxyHops);
 
 // 1. Helmet Security Headers
 app.use(helmet());

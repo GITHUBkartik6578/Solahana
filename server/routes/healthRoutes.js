@@ -27,4 +27,18 @@ router.get('/', (req, res) => {
   });
 });
 
+/**
+ * @route   GET /api/health/ip
+ * @desc    The caller's own IP as the server (and its rate limiters) sees it, to check the proxy setup. Returns nothing
+ *          about anyone else.
+ * @access  Public
+ */
+router.get('/ip', (req, res) => {
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  res.status(200).json({ ip: req.ip, forwardedEntries: forwarded.length, trustProxyHops: req.app.get('trust proxy') || 0 });
+});
+
 export default router;

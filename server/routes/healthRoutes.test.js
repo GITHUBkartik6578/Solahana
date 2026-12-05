@@ -29,8 +29,20 @@ describe('GET /api/health', () => {
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
   });
 
-  it('is still a public GET and nothing else is routed on /api/health', () => {
+  it('is still a public GET; the only other route is the read-only GET /ip', () => {
     const routes = healthRouter.stack.filter((l) => l.route).map((l) => `${Object.keys(l.route.methods).join(',')} ${l.route.path}`);
-    expect(routes).toEqual(['get /']);
+    expect(routes).toEqual(['get /', 'get /ip']);
+  });
+});
+
+describe('GET /api/health/ip', () => {
+  it("returns only the caller's own IP, the number of forwarded entries and the trust setting", () => {
+    const layer = healthRouter.stack.find((l) => l.route && l.route.path === '/ip');
+    const sent = {};
+    const res = { status: (code) => { sent.status = code; return res; }, json: (body) => { sent.body = body; return res; } };
+    const req = { ip: '203.0.113.5', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.5' }, app: { get: () => 1 } };
+    layer.route.stack[0].handle(req, res);
+    expect(sent.status).toBe(200);
+    expect(sent.body).toEqual({ ip: '203.0.113.5', forwardedEntries: 2, trustProxyHops: 1 });
   });
 });
