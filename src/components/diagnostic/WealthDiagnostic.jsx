@@ -178,8 +178,9 @@ function Processing({ headingRef }) {
 
 /**
  * The Wealth & Financial Architecture Diagnostic (intro, the required contact screen, a profile step, ten questions, a
- * short processing screen and the scorecard). Answers and the score live only in this component's memory: nothing is
- * stored or sent. The only thing that reaches Solahana is the name, mobile and email given on the contact screen.
+ * short processing screen and the scorecard). Answers and the score live only in this component's memory and are not
+ * stored. What reaches Solahana is the name, mobile and email given on the contact screen and, only if the person ticks
+ * the share box on the scorecard, the profile, the option chosen per question and the scores (DiagnosticShare).
  */
 export default function WealthDiagnostic() {
   const [view, setView] = useState('intro'); // intro | contact | quiz | processing | result
@@ -286,7 +287,7 @@ export default function WealthDiagnostic() {
         />
       )}
       {view === 'processing' && <Processing headingRef={headingRef} />}
-      {view === 'result' && result && <DiagnosticResult profile={profile} result={result} contact={contact} onRetake={retake} headingRef={headingRef} />}
+      {view === 'result' && result && <DiagnosticResult profile={profile} result={result} picked={picked} contact={contact} onRetake={retake} headingRef={headingRef} />}
     </div>
   );
 }

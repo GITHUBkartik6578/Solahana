@@ -47,6 +47,28 @@ const healthCheckService = {
   },
 
   /**
+   * Share the diagnostic scorecard with a Solahana planner, only after the person ticks the share consent. `id` is the row
+   * id startCheckup returned and `payload` is { phone, profile, picks, consent } (the option chosen per question; the
+   * server recalculates the scores itself). POST /api/health-check/:id/diagnostic  ->  200 { id }
+   * Resolves only on HTTP 200; anything else (including an older server without this route) rejects.
+   */
+  async shareDiagnostic(id, payload) {
+    if (!id) throw new Error('Missing contact id');
+    const response = await apiClient.post(`/api/health-check/${encodeURIComponent(id)}/diagnostic`, payload);
+    if (response.status !== 200) throw new Error('Scorecard was not shared');
+    return response.data?.data;
+  },
+
+  /**
+   * Admin: counts, trends and the most common problems across the Health Check-ups
+   * GET /api/health-check/stats
+   */
+  async getStats() {
+    const response = await apiClient.get('/api/health-check/stats');
+    return response.data?.data || null;
+  },
+
+  /**
    * Admin: list who took the health check
    * GET /api/health-check  ->  { total, totalPages, currentPage, entries }
    */

@@ -18,6 +18,15 @@ const adminService = {
   },
 
   /**
+   * Breakdowns and 12-week trends for every admin section (counts only, no names or contact details)
+   * GET /api/admin/analytics
+   */
+  async getAnalytics() {
+    const response = await apiClient.get('/api/admin/analytics');
+    return response.data?.data || null;
+  },
+
+  /**
    * Get all consultations with search & filters
    * GET /api/admin/consultations
    */

@@ -50,7 +50,14 @@ import {
   CONTACT_ONLY,
   isCheckupLead,
   scoreText,
+  hasDiagnostic,
+  diagnosticAnswers,
+  diagnosticSummary,
 } from '../utils/healthCheckAdminView';
+import HealthInsights from '../components/admin/HealthInsights';
+import DiagnosticLeadDetail from '../components/admin/DiagnosticLeadDetail';
+import { InsightState } from '../components/admin/adminCharts';
+import { BlogInsights, ConsultationInsights, DashboardOverview, NewsletterInsights, UserInsights } from '../components/admin/SectionInsights';
 
 const GOAL_OPTIONS = [
   'Dream Home',
@@ -176,6 +183,43 @@ export default function AdminDashboardPage() {
   const [healthStatus, setHealthStatus] = useState('');
   const [healthPage, setHealthPage] = useState(1);
   const [expandedHealthId, setExpandedHealthId] = useState(null);
+
+  // Insight charts (counts only): section analytics and Health Check-up stats
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState('');
+  const [healthStats, setHealthStats] = useState(null);
+  const [healthStatsLoading, setHealthStatsLoading] = useState(false);
+  const [healthStatsError, setHealthStatsError] = useState('');
+  const [showInsights, setShowInsights] = useState(true);
+
+  const fetchAnalytics = async () => {
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    try {
+      const data = await adminService.getAnalytics();
+      if (!data) throw new Error('empty');
+      setAnalytics(data);
+    } catch {
+      setAnalyticsError('Could not load the charts. The server may not have the analytics update yet.');
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  const fetchHealthStats = async () => {
+    setHealthStatsLoading(true);
+    setHealthStatsError('');
+    try {
+      const data = await healthCheckService.getStats();
+      if (!data) throw new Error('empty');
+      setHealthStats(data);
+    } catch {
+      setHealthStatsError('Could not load the Health Check-up insights. The server may not have the insights update yet.');
+    } finally {
+      setHealthStatsLoading(false);
+    }
+  };
 
   // Newsletter State
   const [subscribersList, setSubscribersList] = useState([]);
@@ -384,6 +428,13 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchStats();
   }, []);
+
+  // Charts load once per tab visit (not on every page or filter change of the lists)
+  useEffect(() => {
+    if (['dashboard', 'consultations', 'users', 'blogs', 'newsletter'].includes(activeTab)) fetchAnalytics();
+    if (activeTab === 'dashboard' || activeTab === 'healthchecks') fetchHealthStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   useEffect(() => {
     if (activeTab === 'consultations' || activeTab === 'dashboard') {
@@ -786,7 +837,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <button
-                onClick={() => { fetchStats(); fetchConsultations(); fetchUsers(); fetchBlogs(); fetchSubscribers(); }}
+                onClick={() => { fetchStats(); fetchConsultations(); fetchUsers(); fetchBlogs(); fetchSubscribers(); fetchAnalytics(); fetchHealthStats(); }}
                 className="p-3 rounded-xl bg-[#FFFFFF] hover:bg-[#F7F8FB] border border-[#E4E8F0] text-[#0F1F45] transition-colors cursor-pointer self-start sm:self-auto flex items-center gap-2 text-xs font-semibold"
               >
                 <RefreshCw className={`w-4 h-4 text-[#2F5BC7] ${statsLoading ? 'animate-spin' : ''}`} />
@@ -909,6 +960,10 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
             </div>
+
+            <InsightState loading={(analyticsLoading && !analytics) || (healthStatsLoading && !healthStats)} error={analyticsError || healthStatsError} onRetry={() => { fetchAnalytics(); fetchHealthStats(); }}>
+              <DashboardOverview analytics={analytics} healthStats={healthStats} onOpen={handleTabChange} />
+            </InsightState>
           </div>
         )}
 
@@ -935,6 +990,24 @@ export default function AdminDashboardPage() {
                 <RefreshCw className={`w-4 h-4 ${consultationsLoading ? 'animate-spin' : ''}`} />
               </button>
             </div>
+
+            {/* Insights: charts and breakdowns (counts only) */}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#5A7FD6]">Consultation insights</h3>
+              <button
+                type="button"
+                onClick={() => setShowInsights((v) => !v)}
+                className="rounded-lg border border-[#E4E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1A3170] hover:bg-[#EEF2FB] cursor-pointer"
+                aria-expanded={showInsights}
+              >
+                {showInsights ? 'Hide charts' : 'Show charts'}
+              </button>
+            </div>
+            {showInsights && (
+              <InsightState loading={analyticsLoading && !analytics} error={analyticsError} onRetry={fetchAnalytics}>
+                <ConsultationInsights data={analytics?.consultations} />
+              </InsightState>
+            )}
 
             {/* Search & Filter Bar */}
             <div className="p-5 rounded-2xl bg-[#F7F8FB]/70 border border-[#2F5BC7]/20 space-y-4">
@@ -1095,6 +1168,24 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
+            {/* Insights: charts and breakdowns (counts only) */}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#5A7FD6]">User insights</h3>
+              <button
+                type="button"
+                onClick={() => setShowInsights((v) => !v)}
+                className="rounded-lg border border-[#E4E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1A3170] hover:bg-[#EEF2FB] cursor-pointer"
+                aria-expanded={showInsights}
+              >
+                {showInsights ? 'Hide charts' : 'Show charts'}
+              </button>
+            </div>
+            {showInsights && (
+              <InsightState loading={analyticsLoading && !analytics} error={analyticsError} onRetry={fetchAnalytics}>
+                <UserInsights data={analytics?.users} />
+              </InsightState>
+            )}
+
             {/* Users Table */}
             {usersLoading ? (
               <div className="py-20 text-center rounded-2xl bg-[#F7F8FB]/40 border border-[#E4E8F0]">
@@ -1183,6 +1274,24 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
             </div>
+
+            {/* Insights: charts and breakdowns (counts only) */}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#5A7FD6]">Blog insights</h3>
+              <button
+                type="button"
+                onClick={() => setShowInsights((v) => !v)}
+                className="rounded-lg border border-[#E4E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1A3170] hover:bg-[#EEF2FB] cursor-pointer"
+                aria-expanded={showInsights}
+              >
+                {showInsights ? 'Hide charts' : 'Show charts'}
+              </button>
+            </div>
+            {showInsights && (
+              <InsightState loading={analyticsLoading && !analytics} error={analyticsError} onRetry={fetchAnalytics}>
+                <BlogInsights data={analytics?.blogs} />
+              </InsightState>
+            )}
 
             {/* Filter & Search Bar */}
             <div className="p-5 rounded-2xl bg-[#F7F8FB]/70 border border-[#2F5BC7]/20 flex flex-col sm:flex-row items-center gap-4">
@@ -1394,6 +1503,24 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {/* Insights: charts and breakdowns (counts only) */}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#5A7FD6]">Newsletter insights</h3>
+              <button
+                type="button"
+                onClick={() => setShowInsights((v) => !v)}
+                className="rounded-lg border border-[#E4E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1A3170] hover:bg-[#EEF2FB] cursor-pointer"
+                aria-expanded={showInsights}
+              >
+                {showInsights ? 'Hide charts' : 'Show charts'}
+              </button>
+            </div>
+            {showInsights && (
+              <InsightState loading={analyticsLoading && !analytics} error={analyticsError} onRetry={fetchAnalytics}>
+                <NewsletterInsights data={analytics?.newsletter} />
+              </InsightState>
+            )}
+
             {/* Search Bar */}
             <div className="p-5 rounded-2xl bg-[#F7F8FB]/70 border border-[#2F5BC7]/20">
               <form
@@ -1497,13 +1624,13 @@ export default function AdminDashboardPage() {
                   Health Check Leads
                 </h2>
                 <p className="text-xs text-[#5B6B84] mt-1">
-                  Callback requests from the Financial Health Check-up, with score, consent and deletion date. Scores are self-reported, and income, expense and cover amounts are never collected. Older entries from the earlier 6-question check are labelled Legacy.
+                  Everyone who started the Financial Health Check-up, with consent and deletion date. When a visitor ticks “Share with my planner”, their profile, tier, pillar scores and the option chosen on each question appear here (Scorecard shared); otherwise their answers stay in their browser. Scores are self-reported, and no amount is ever collected. Older entries are labelled Check-up (earlier callback form) or Legacy.
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <button
-                  onClick={fetchHealthChecks}
+                  onClick={() => { fetchHealthChecks(); fetchHealthStats(); }}
                   className="p-3 rounded-xl bg-[#F7F8FB] hover:bg-[#EEF2FB] border border-[#E4E8F0] text-[#5B6B84] hover:text-[#2F5BC7] cursor-pointer"
                   title="Refresh"
                 >
@@ -1518,6 +1645,24 @@ export default function AdminDashboardPage() {
                 </button>
               </div>
             </div>
+
+            {/* Insights: charts and breakdowns (counts only) */}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-[#5A7FD6]">Health Check-up insights</h3>
+              <button
+                type="button"
+                onClick={() => setShowInsights((v) => !v)}
+                className="rounded-lg border border-[#E4E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1A3170] hover:bg-[#EEF2FB] cursor-pointer"
+                aria-expanded={showInsights}
+              >
+                {showInsights ? 'Hide charts' : 'Show charts'}
+              </button>
+            </div>
+            {showInsights && (
+              <InsightState loading={healthStatsLoading && !healthStats} error={healthStatsError} onRetry={fetchHealthStats}>
+                <HealthInsights stats={healthStats} />
+              </InsightState>
+            )}
 
             {/* Search + status filter */}
             <div className="p-5 rounded-2xl bg-[#F7F8FB]/70 border border-[#2F5BC7]/20">
@@ -1590,6 +1735,7 @@ export default function AdminDashboardPage() {
                         const done = lead.status === 'completed';
                         const open = expandedHealthId === lead._id;
                         const started = isStartLead(lead);
+                        const shared = hasDiagnostic(lead);
                         const hasDetails = checkup || started || (done && lead.answers?.length > 0);
                         return (
                           <React.Fragment key={lead._id}>
@@ -1602,7 +1748,7 @@ export default function AdminDashboardPage() {
                                 )}
                               </td>
                               <td className="py-4 px-4">
-                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase font-mono border ${checkup ? 'bg-emerald-500/20 text-emerald-600 border-emerald-500/40' : started ? 'bg-amber-500/15 text-amber-700 border-amber-500/40' : 'bg-slate-500/10 text-[#475569] border-slate-400/40'}`}>
+                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase font-mono border ${shared ? 'bg-[#2F5BC7]/15 text-[#1A3170] border-[#2F5BC7]/40' : checkup ? 'bg-emerald-500/20 text-emerald-600 border-emerald-500/40' : started ? 'bg-amber-500/15 text-amber-700 border-amber-500/40' : 'bg-slate-500/10 text-[#475569] border-slate-400/40'}`}>
                                   {typeLabel(lead)}
                                 </span>
                               </td>
@@ -1615,6 +1761,11 @@ export default function AdminDashboardPage() {
                                   <>
                                     {bandTitle(lead.result.band)}
                                     <span className="block text-[10px] text-[#64748B]">{SELF_REPORTED}</span>
+                                  </>
+                                ) : shared ? (
+                                  <>
+                                    {diagnosticSummary(lead).badge}
+                                    <span className="block text-[10px] text-[#64748B]">{diagnosticAnswers(lead).filter((a) => a.gap).length} problem area(s) · {SELF_REPORTED}</span>
                                   </>
                                 ) : started ? CONTACT_ONLY : done ? lead.verdict : 'Did not finish'}
                               </td>
@@ -1653,7 +1804,14 @@ export default function AdminDashboardPage() {
                                 </td>
                               </tr>
                             )}
-                            {open && started && (
+                            {open && shared && (
+                              <tr className="bg-[#FFFFFF]">
+                                <td colSpan={7} className="px-6 py-5">
+                                  <DiagnosticLeadDetail lead={lead} />
+                                </td>
+                              </tr>
+                            )}
+                            {open && started && !shared && (
                               <tr className="bg-[#FFFFFF]">
                                 <td colSpan={7} className="px-6 py-4">
                                   <p className="text-[#475569]">{consentText(lead)}</p>

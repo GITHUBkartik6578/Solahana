@@ -14,7 +14,7 @@ import {
   scoreText,
 } from './healthCheckAdminView';
 import { CONTACT_EMAIL, LEGAL_PAGES } from '../data/legalPages';
-import { CONSENT_TEXTS, RETENTION_MONTHS, START_CONSENT_VERSION } from './financialHealthCheck';
+import { CONSENT_TEXTS, RETENTION_MONTHS, SHARE_CONSENT_VERSION, START_CONSENT_VERSION } from './financialHealthCheck';
 
 const checkup = (over = {}) => ({
   _id: 'a1', fullName: 'Asha Rao', phone: '9876543210', status: 'completed', schemaVersion: 2,
@@ -131,7 +131,7 @@ describe('privacy policy section', () => {
     const i = sections.findIndex((s) => s.heading === 'Information Collection');
     expect(sections[i + 1].heading).toBe('Financial Health Check-up');
     expect(sections[i + 1].text).toBe(
-      'To start the Financial Health Check-up, you give your name, mobile number and email address and tick a consent box. We use these details so that a Solahana planner can contact you by phone, WhatsApp or email about your Check-up. We store them, with a record of your consent, for up to 24 months and then delete them automatically. The financial answers you enter (such as your income, spending, savings, what you own and owe, your goals, your retirement plans and your insurance cover) are calculated in your browser. They are not sent to us and we do not store them. If you also ask for a callback after you see your result, we additionally store your score summary (category points, total and band). If you save your Check-up as a file, the file stays only on your own device. You can ask us to delete your details earlier through the Contact page or at online@solahana.com.'
+      'To start the Financial Health Check-up, you give your name, mobile number and email address and tick a consent box. We use these details so that a Solahana planner can contact you by phone, WhatsApp or email about your Check-up. We store them, with a record of your consent, for up to 24 months and then delete them automatically. The Check-up does not ask you to type any amount, account number or document. The options you choose and your scores are calculated in your browser. They are not sent to us and we do not store them, unless you tick the separate box on your scorecard to share it with your Solahana planner. If you do, we store your profile, the option you chose for each question, your five pillar scores, your total score and your tier with your contact details and a record of that consent, and delete them together with your contact details. If you asked for a callback with an earlier version of the Check-up, we also store the score summary you sent then (category points, total and band). If you print or save your scorecard as a file, the file stays only on your own device. You can ask us to delete your details earlier through the Contact page or at online@solahana.com.'
     );
     expect(sections.map((s) => s.heading)).toEqual(['Information Collection', 'Financial Health Check-up', 'Data Protection & Security', 'Data Sharing', 'Your Rights']);
   });
@@ -162,6 +162,16 @@ describe('the privacy policy matches what the Financial Health Check-up really d
   it('keeps the promise that the financial answers never reach Solahana, and says where a saved file stays', () => {
     expect(policy).toMatch(/calculated in your browser\. They are not sent to us and we do not store them/);
     expect(policy).toMatch(/file stays only on your own device/);
+  });
+  it('describes the scorecard share exactly as the share consent and the server store it', () => {
+    const share = CONSENT_TEXTS[SHARE_CONSENT_VERSION];
+    expect(policy).toMatch(/unless you tick the separate box on your scorecard to share it with your Solahana planner/);
+    ['profile', 'chose for each question', 'five pillar scores', 'total score', 'tier'].forEach((word) => {
+      expect(share, `share consent: ${word}`).toContain(word);
+      expect(policy, `policy: ${word}`).toContain(word);
+    });
+    expect(share).toContain(`${RETENTION_MONTHS} months`);
+    expect(share).toContain('Privacy Policy');
   });
   it('says how to get the details deleted earlier, with the real contact address', () => {
     expect(policy).toContain('Contact page');

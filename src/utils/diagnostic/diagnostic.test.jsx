@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import DiagnosticResult from '../../components/diagnostic/DiagnosticResult.jsx';
 import WealthDiagnostic from '../../components/diagnostic/WealthDiagnostic.jsx';
 import { clearSession } from '../kundli/kundliSession.js';
-import { getQuestionsForProfile, pillarStatus, PILLAR_KEYS, PROFILE_KEYS, scoreDiagnostic, tierFor, topRecommendations } from './diagnosticData.js';
+import { CONSENT_TEXTS, SHARE_CONSENT_VERSION } from '../financialHealthCheck.js';
+import { getQuestionsForProfile, OPTION_COUNTS, QUESTION_IDS, pillarStatus, PILLAR_KEYS, PROFILE_KEYS, scoreDiagnostic, tierFor, topRecommendations } from './diagnosticData.js';
 
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const best = () => Object.fromEntries(getQuestionsForProfile('hni').map((q) => [q.id, Math.max(...q.options.map((o) => o.score))]));
@@ -87,10 +88,34 @@ describe('the screens', () => {
     PILLAR_KEYS.forEach((k) => expect(html).toContain(`>${result.pillars[k]}/20<`));
     expect(t).toContain('Priority Architectural Recommendations');
     expect(t).toContain('Thank you, Asha.');
-    expect(t).toContain('Your answers and your score stay in this browser; they have not been sent to Solahana.');
+    expect(t).toContain('Your answers and your score stay in this browser; they have not been sent to Solahana unless you choose to share them below.');
     expect(t).toContain('not financial, tax or insurance advice');
-    // there is no second form: the details were given on the contact screen
+    // there is no second form: the details were given on the contact screen; without a saved contact row nothing can be shared
     expect(html).not.toContain('<form');
+    expect(html).not.toContain('<input');
+    expect(t).not.toContain('Share with my planner');
+  });
+  it('with a saved contact row, offers an unticked share box with the share wording and a disabled button', () => {
+    const picked = Object.fromEntries(QUESTION_IDS.map((id) => [id, OPTION_COUNTS[id] - 1]));
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <DiagnosticResult profile="hni" result={scoreDiagnostic(best())} picked={picked} contact={{ fullName: 'Asha Rao', phone: '9876543210', id: '64b7f0c2a1b2c3d4e5f60718' }} onRetake={() => {}} />
+      </MemoryRouter>,
+    );
+    const t = text(html);
+    expect(t).toContain('Share with my planner');
+    expect(t.replace(/ \./g, '.')).toContain(CONSENT_TEXTS[SHARE_CONSENT_VERSION]);
+    expect(html).toContain('type="checkbox"');
+    expect(html).not.toMatch(/type="checkbox"[^>]*checked/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Share with my planner/s);
+    expect(html).toContain('href="/privacy-policy"');
+  });
+  it('offers no share box when the answers are incomplete', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <DiagnosticResult profile="hni" result={scoreDiagnostic(best())} picked={{ q1: 3 }} contact={{ fullName: 'Asha Rao', phone: '9876543210', id: '64b7f0c2a1b2c3d4e5f60718' }} onRetake={() => {}} />
+      </MemoryRouter>,
+    );
     expect(html).not.toContain('<input');
   });
 });
@@ -108,8 +133,17 @@ describe('what was left out of the owner\'s page, on purpose', () => {
   it('does not claim the score was attached or sent anywhere', () => {
     expect(all).not.toMatch(/attached automatically|has been logged|logged with/i);
   });
-  it('sends and stores nothing: no network, storage, cookie or service import', () => {
-    ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', '/services/', 'axios', '/api/'].forEach((needle) => expect(all, needle).not.toContain(needle));
+  it('stores nothing and has no direct network, storage or cookie use', () => {
+    ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', 'axios', '/api/'].forEach((needle) => expect(all, needle).not.toContain(needle));
+  });
+  it('only the share box imports a service, and only the share call is made from it', () => {
+    const withService = files.filter((f) => readFileSync(f, 'utf8').includes('/services/'));
+    expect(withService.map((f) => f.replace(/\\/g, '/'))).toEqual(['src/components/diagnostic/DiagnosticShare.jsx']);
+    const share = readFileSync(withService[0], 'utf8');
+    expect(share.match(/healthCheckService\.\w+/g)).toEqual(['healthCheckService.shareDiagnostic']);
+    // starts unticked and sends only the profile, the picks, the phone and the consent (never a score)
+    expect(share).toContain('useState(false)');
+    expect(share).not.toMatch(/total|pillars|tier/);
   });
   it('uses the site\'s own contact email, not a different address', () => {
     expect(all).toContain('CONTACT_EMAIL');

@@ -115,7 +115,7 @@ export const GROWTH = Object.freeze({
 export const CONTACT = Object.freeze({
   heading: 'Before we begin',
   intro:
-    'Tell us how to reach you, so a Solahana planner can help you with your report. Only your name, mobile number and email are sent to Solahana. Your financial answers stay in this browser.',
+    'Tell us how to reach you, so a Solahana planner can help you with your report. Your name, mobile number and email are sent to Solahana. Your financial answers stay in this browser unless you choose to share your scorecard at the end.',
   nameLabel: 'Your name',
   phoneLabel: 'Mobile number',
   emailLabel: 'Email address',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Printer, RotateCcw } from 'lucide-react';
 import { CONTACT_EMAIL } from '../../data/legalPages';
 import { PILLARS, pillarStatus, PROFILES, tierFor, topRecommendations } from '../../utils/diagnostic/diagnosticData';
+import DiagnosticShare from './DiagnosticShare';
 
 const CIRC = 427.25; // 2 * PI * 68
 const card = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_50px_-12px_rgba(11,19,43,0.14)] diag-card';
@@ -100,11 +101,11 @@ function Radar({ pillars }) {
 const TONE = { gap: 'bg-rose-600', moderate: 'bg-[#C5A059]', strong: 'bg-emerald-600' };
 
 /**
- * The scorecard. Everything is worked out in the browser from the answers; nothing here is sent anywhere. The contact
- * details were already given on the contact screen, so this screen offers a way to book a conversation instead of a
- * second form, and says plainly what happens next.
+ * The scorecard. Everything is worked out in the browser from the answers. Nothing is sent unless the person ticks the
+ * share box and presses the share button (DiagnosticShare). The contact details were already given on the contact screen,
+ * so this screen offers a way to book a conversation instead of a second form, and says plainly what happens next.
  */
-export default function DiagnosticResult({ profile, result, contact, onRetake, headingRef }) {
+export default function DiagnosticResult({ profile, result, picked, contact, onRetake, headingRef }) {
   const { pillars, total } = result;
   const tier = useMemo(() => tierFor(total, profile), [total, profile]);
   const recs = useMemo(() => topRecommendations(pillars, profile), [pillars, profile]);
@@ -259,8 +260,9 @@ export default function DiagnosticResult({ profile, result, contact, onRetake, h
           <div className="p-6 sm:p-10 lg:col-span-7">
             <h4 className="text-[16px] font-semibold text-[#0B132B]">{firstName ? `Thank you, ${firstName}.` : 'Thank you.'} Here is what happens next.</h4>
             <p className="mt-2 text-[14px] leading-relaxed text-slate-600">
-              A Solahana planner may contact you by phone, WhatsApp or email on the details you shared at the start, to walk you through this scorecard. Your answers and your score stay in this browser; they have not been sent to Solahana.
+              A Solahana planner may contact you by phone, WhatsApp or email on the details you shared at the start, to walk you through this scorecard. Your answers and your score stay in this browser; they have not been sent to Solahana unless you choose to share them below.
             </p>
+            <DiagnosticShare key={JSON.stringify(picked || {})} contact={contact} profile={profile} picked={picked} />
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 to="/contact-us"
