@@ -54,7 +54,6 @@ export const AuthProvider = ({ children }) => {
       
       setUser(userData);
       setToken(userToken);
-      setAuthModalOpen(false);
       return { success: true, user: userData, message: response.message || 'Logged in successfully' };
     } catch (error) {
       const errorMsg = error.response?.data?.message || error.message || 'Authentication failed.';
@@ -73,10 +72,10 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
       setToken(userToken);
-      setAuthModalOpen(false);
-      return userData;
+      return { success: true, user: userData, message: response.message || 'Account created' };
     } catch (error) {
-      throw error;
+      const errorMsg = error.response?.data?.message || error.message || 'Registration failed.';
+      return { success: false, message: errorMsg, status: error.response?.status };
     } finally {
       setLoading(false);
     }
