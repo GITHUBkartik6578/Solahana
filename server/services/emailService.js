@@ -80,7 +80,8 @@ export const sendNewLeadAlertEmail = async (booking) => {
   }
 
   const digits = String(booking.phone || '').replace(/\D/g, '');
-  const waNumber = digits.length === 10 ? `91${digits}` : digits;
+  // A number saved with "+" already carries its country code; a bare 10-digit number is Indian.
+  const waNumber = digits.length === 10 && !String(booking.phone).startsWith('+') ? `91${digits}` : digits;
   const received = new Date(booking.createdAt || Date.now()).toLocaleString('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',

@@ -19,7 +19,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import consultationService from '../../services/consultationService';
-import { isValidMobile, normalizePhone } from '../../utils/financialHealthCheck';
+import CountrySelect from '../common/CountrySelect';
+import { cleanTypedPhone, isValidAccountPhone, phoneErrorMessage, splitAccountPhone, toAccountPhone } from '../../utils/phone';
 
 const goals = [
   'Retirement Planning',
@@ -47,7 +48,7 @@ export const BookConsultationForm = () => {
   const [formData, setFormData] = useState({
     fullName: user ? user.name : '',
     email: user ? user.email : '',
-    phone: isValidMobile(user?.phone) ? normalizePhone(user.phone) : '',
+    ...splitAccountPhone(user?.phone),
     city: user ? user.city : '',
     goal: 'Retirement Planning',
     consultationMode: 'Video Call',
@@ -62,7 +63,8 @@ export const BookConsultationForm = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
 
-  const isPhoneValid = /^[6-9][0-9]{9}$/.test(formData.phone);
+  const fullPhone = toAccountPhone(formData.dial, formData.phone);
+  const isPhoneValid = isValidAccountPhone(fullPhone);
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -70,7 +72,7 @@ export const BookConsultationForm = () => {
   };
 
   const handlePhoneChange = (e) => {
-    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+    const digitsOnly = cleanTypedPhone(formData.dial, e.target.value);
     setFormData(prev => ({ ...prev, phone: digitsOnly }));
     setPhoneTouched(true);
     if (errorMsg) setErrorMsg('');
@@ -81,7 +83,7 @@ export const BookConsultationForm = () => {
     setPhoneTouched(true);
 
     if (!isPhoneValid) {
-      setErrorMsg('Please enter a valid 10-digit Indian mobile number.');
+      setErrorMsg(phoneErrorMessage(formData.dial));
       return;
     }
 
@@ -97,7 +99,7 @@ export const BookConsultationForm = () => {
       await consultationService.bookConsultation({
         fullName: formData.fullName,
         email: formData.email,
-        phone: formData.phone,
+        phone: fullPhone,
         city: formData.city,
         goal: formData.goal,
         consultationMode: formData.consultationMode,
@@ -281,7 +283,7 @@ export const BookConsultationForm = () => {
                     <span>Phone Number *</span>
                     {phoneTouched && (
                       <span className={`text-[10px] font-mono font-normal ${isPhoneValid ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {formData.phone.length}/10 digits
+                        {formData.dial === '91' ? `${formData.phone.length}/10 digits` : isPhoneValid ? 'Looks good' : 'Check number'}
                       </span>
                     )}
                   </label>
@@ -293,15 +295,22 @@ export const BookConsultationForm = () => {
                           : 'text-red-400'
                         : 'text-[#5B6B84]'
                     }`} />
+                    <CountrySelect
+                      value={formData.dial}
+                      className="absolute left-10 top-1/2 -translate-y-1/2"
+                      onChange={(dial) => {
+                        setFormData(prev => ({ ...prev, dial, phone: '' }));
+                        setPhoneTouched(false);
+                      }}
+                    />
                     <input
                       type="tel"
                       required
-                      maxLength={10}
-                      placeholder="7304442171"
+                      placeholder={formData.dial === '91' ? '7304442171' : 'Mobile number'}
                       value={formData.phone}
                       onChange={handlePhoneChange}
                       onBlur={() => setPhoneTouched(true)}
-                      className={`w-full bg-[#FFFFFF]/80 rounded-xl py-3.5 pl-11 pr-4 text-[#0F1F45] text-sm placeholder-[#94A3B8] focus:outline-none transition-all border ${
+                      className={`w-full bg-[#FFFFFF]/80 rounded-xl py-3.5 pl-[108px] pr-4 text-[#0F1F45] text-sm placeholder-[#94A3B8] focus:outline-none transition-all border ${
                         phoneTouched
                           ? isPhoneValid
                             ? 'border-emerald-500/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
@@ -313,7 +322,7 @@ export const BookConsultationForm = () => {
                   {phoneTouched && !isPhoneValid && (
                     <p className="text-[11px] text-red-400 mt-1.5 flex items-center gap-1 font-medium">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-400" />
-                      <span>Please enter a valid 10-digit Indian mobile number.</span>
+                      <span>{phoneErrorMessage(formData.dial)}</span>
                     </p>
                   )}
                 </div>

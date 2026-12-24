@@ -48,3 +48,23 @@ export const isValidAccountPhone = (value) => {
   const phone = normalizePhone(value);
   return phone.startsWith('+') ? /^\+(?!91)[1-9]\d{7,14}$/.test(phone) : isValidMobile(phone);
 };
+
+/** What the number box should hold after the person types or pastes into it. */
+export const cleanTypedPhone = (code, raw) => {
+  const india = code === '91';
+  return (india ? normalizePhone(raw) : String(raw ?? '')).replace(/\D/g, '').slice(0, india ? 10 : 15);
+};
+
+/** Splits a saved number back into the country list and the number box, to pre-fill a form. */
+export const splitAccountPhone = (value) => {
+  const phone = normalizePhone(value);
+  if (!isValidAccountPhone(phone)) return { dial: '91', phone: '' };
+  if (!phone.startsWith('+')) return { dial: '91', phone };
+  const digits = phone.slice(1);
+  // Longest code first, so that 971 is not read as some shorter code.
+  const match = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length).find((c) => digits.startsWith(c.code));
+  return match ? { dial: match.code, phone: digits.slice(match.code.length) } : { dial: 'other', phone: digits };
+};
+
+export const phoneErrorMessage = (code) =>
+  code === '91' ? 'Please enter a valid 10-digit mobile number.' : 'Please enter a valid mobile number.';

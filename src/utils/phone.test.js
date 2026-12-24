@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRY_CODES, isValidAccountPhone, toAccountPhone } from './phone.js';
+import { cleanTypedPhone, COUNTRY_CODES, isValidAccountPhone, splitAccountPhone, toAccountPhone } from './phone.js';
 
 describe('toAccountPhone', () => {
   it('keeps Indian numbers as 10 digits', () => {
@@ -30,5 +30,22 @@ describe('isValidAccountPhone', () => {
   it('lists each country code once', () => {
     const codes = COUNTRY_CODES.map((c) => c.code);
     expect(new Set(codes).size).toBe(codes.length);
+  });
+});
+
+describe('cleanTypedPhone', () => {
+  it('keeps 10 digits for India and up to 15 elsewhere', () => {
+    expect(cleanTypedPhone('91', '+91 98765 43210')).toBe('9876543210');
+    expect(cleanTypedPhone('91', '98765432109999')).toBe('9876543210');
+    expect(cleanTypedPhone('971', '050-123 4567')).toBe('0501234567');
+  });
+});
+
+describe('splitAccountPhone', () => {
+  it('pre-fills the list and the box from a saved number', () => {
+    expect(splitAccountPhone('9876543210')).toEqual({ dial: '91', phone: '9876543210' });
+    expect(splitAccountPhone('+971501234567')).toEqual({ dial: '971', phone: '501234567' });
+    expect(splitAccountPhone('+34612345678')).toEqual({ dial: 'other', phone: '34612345678' });
+    expect(splitAccountPhone(undefined)).toEqual({ dial: '91', phone: '' });
   });
 });

@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, ChevronRight, Clock, Mail, MessageCircle, Phone, User } from 'lucide-react';
 import consultationService from '../../services/consultationService';
 import { openConsultation } from '../../data/whoWeServe';
+import CountrySelect from '../common/CountrySelect';
+import { cleanTypedPhone, isValidAccountPhone, phoneErrorMessage, toAccountPhone } from '../../utils/phone';
 import { LEGAL_LINKS } from '../../data/legalPages';
 import banner from '../../assets/contact-hero-banner.webp';
 
@@ -27,15 +29,15 @@ function GoldIcon({ icon: Icon }) {
 
 /* Contact: banner picture (desktop), then "Get in Touch" with a working message form and contact cards. */
 export default function ContactLayout({ page }) {
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', message: '' });
+  const [form, setForm] = useState({ fullName: '', email: '', dial: '91', phone: '', message: '' });
   const [status, setStatus] = useState({ state: 'idle', text: '' });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e) => {
     e.preventDefault();
-    const phone = form.phone.replace(/[\s+-]/g, '').replace(/^91/, '');
-    if (!/^[6-9][0-9]{9}$/.test(phone)) {
-      setStatus({ state: 'error', text: 'Please enter a valid 10-digit Indian mobile number.' });
+    const phone = toAccountPhone(form.dial, form.phone);
+    if (!isValidAccountPhone(phone)) {
+      setStatus({ state: 'error', text: phoneErrorMessage(form.dial) });
       return;
     }
     setStatus({ state: 'sending', text: '' });
@@ -47,7 +49,7 @@ export default function ContactLayout({ page }) {
         goal: 'General Enquiry',
         message: form.message.trim(),
       });
-      setForm({ fullName: '', email: '', phone: '', message: '' });
+      setForm({ fullName: '', email: '', dial: '91', phone: '', message: '' });
       setStatus({ state: 'done', text: 'Thank you. Your message has been sent and our team will get back to you shortly.' });
     } catch (err) {
       setStatus({ state: 'error', text: err?.response?.data?.message || 'We could not send your message. Please try again or email us directly.' });
@@ -109,11 +111,11 @@ export default function ContactLayout({ page }) {
                   <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#475569]" />
                   <input required type="email" value={form.email} onChange={set('email')} placeholder="Email Address *" autoComplete="email" className={field} />
                 </label>
-                <label className="relative block sm:col-span-2">
-                  <span className="sr-only">Phone Number</span>
+                <div className="relative sm:col-span-2">
                   <Phone className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#475569]" />
-                  <input required type="tel" inputMode="numeric" value={form.phone} onChange={set('phone')} placeholder="Phone Number *" autoComplete="tel" className={field} />
-                </label>
+                  <CountrySelect value={form.dial} onChange={(dial) => setForm((f) => ({ ...f, dial, phone: '' }))} className="absolute left-11 top-1/2 -translate-y-1/2" />
+                  <input required type="tel" inputMode="numeric" aria-label="Phone Number" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: cleanTypedPhone(f.dial, e.target.value) }))} placeholder="Phone Number *" autoComplete="tel-national" className={`${field} !pl-[112px]`} />
+                </div>
                 <label className="relative block sm:col-span-2">
                   <span className="sr-only">How can we help you?</span>
                   <MessageCircle className="pointer-events-none absolute left-4 top-4 h-[18px] w-[18px] text-[#475569]" />

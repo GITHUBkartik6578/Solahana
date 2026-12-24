@@ -11,13 +11,13 @@ import {
   Lock,
   Users,
   TrendingUp,
-  ChevronDown,
   ArrowRight,
   Info,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import consultationService from '../../services/consultationService';
-import { isValidMobile, normalizePhone } from '../../utils/financialHealthCheck';
+import CountrySelect from './CountrySelect';
+import { cleanTypedPhone, isValidAccountPhone, phoneErrorMessage, splitAccountPhone, toAccountPhone } from '../../utils/phone';
 
 const planningInterests = [
   'Financial Planning',
@@ -34,7 +34,7 @@ export default function GlobalConsultationSection() {
 
   const [formData, setFormData] = useState({
     fullName: user ? user.name : '',
-    phone: isValidMobile(user?.phone) ? normalizePhone(user.phone) : '',
+    ...splitAccountPhone(user?.phone),
     email: user ? user.email : '',
     city: user ? user.city : '',
     goal: 'Financial Planning',
@@ -69,7 +69,8 @@ export default function GlobalConsultationSection() {
     return () => window.removeEventListener('solahana:prefill-consultation', handlePrefill);
   }, []);
 
-  const isPhoneValid = /^[6-9][0-9]{9}$/.test(formData.phone.replace(/\D/g, ''));
+  const fullPhone = toAccountPhone(formData.dial, formData.phone);
+  const isPhoneValid = isValidAccountPhone(fullPhone);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -81,7 +82,7 @@ export default function GlobalConsultationSection() {
   };
 
   const handlePhoneChange = (e) => {
-    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+    const digitsOnly = cleanTypedPhone(formData.dial, e.target.value);
     setFormData(prev => ({ ...prev, phone: digitsOnly }));
     setPhoneTouched(true);
     if (errorMsg) setErrorMsg('');
@@ -98,7 +99,7 @@ export default function GlobalConsultationSection() {
     }
 
     if (!isPhoneValid) {
-      setErrorMsg('Please enter a valid 10-digit Indian mobile number.');
+      setErrorMsg(phoneErrorMessage(formData.dial));
       return;
     }
 
@@ -122,7 +123,7 @@ export default function GlobalConsultationSection() {
     try {
       await consultationService.bookConsultation({
         fullName: formData.fullName.trim(),
-        phone: formData.phone,
+        phone: fullPhone,
         email: formData.email.trim(),
         city: formData.city.trim(),
         goal: formData.goal,
@@ -233,7 +234,7 @@ export default function GlobalConsultationSection() {
                   </div>
                   <h4 style={serif} className="text-2xl font-bold text-[#0F1F45]">Consultation Request Received!</h4>
                   <p className="mx-auto max-w-sm text-xs leading-relaxed text-[#475569] sm:text-sm">
-                    Thank you, <strong>{formData.fullName}</strong>. A dedicated SOLAHANA financial planner will contact you at <strong>+91 {formData.phone}</strong>.
+                    Thank you, <strong>{formData.fullName}</strong>. A dedicated SOLAHANA financial planner will contact you at <strong>{fullPhone.startsWith('+') ? fullPhone : `+91 ${fullPhone}`}</strong>.
                   </p>
                   <button
                     onClick={() => setSubmitted(false)}
@@ -265,26 +266,28 @@ export default function GlobalConsultationSection() {
                     <div className="mb-1 flex items-center justify-between">
                       <label htmlFor="gc-phone" className="text-[12.5px] font-semibold text-[#0F1F45]">Mobile Number <span className="text-red-500">*</span></label>
                       {phoneTouched && (
-                        <span className={`font-mono text-[10px] ${isPhoneValid ? 'font-bold text-emerald-600' : 'text-red-500'}`}>{formData.phone.length}/10 digits</span>
+                        <span className={`font-mono text-[10px] ${isPhoneValid ? 'font-bold text-emerald-600' : 'text-red-500'}`}>{formData.dial === '91' ? `${formData.phone.length}/10 digits` : isPhoneValid ? 'Looks good' : 'Check number'}</span>
                       )}
                     </div>
                     <div className="relative flex items-center">
-                      <div className="pointer-events-none absolute left-3.5 flex items-center gap-1.5 text-[13px] font-semibold text-[#0F1F45]">
-                        <span className="text-sm">🇮🇳</span>
-                        <span>+91</span>
-                        <ChevronDown className="h-3.5 w-3.5 text-[#64748B]" />
-                      </div>
+                      <CountrySelect
+                        value={formData.dial}
+                        className="absolute left-3.5"
+                        onChange={(dial) => {
+                          setFormData(prev => ({ ...prev, dial, phone: '' }));
+                          setPhoneTouched(false);
+                        }}
+                      />
                       <input
                         id="gc-phone"
                         type="tel"
                         name="phone"
                         required
-                        maxLength={10}
-                        placeholder="98765 43210"
+                        placeholder={formData.dial === '91' ? '98765 43210' : 'Mobile number'}
                         value={formData.phone}
                         onChange={handlePhoneChange}
                         onBlur={() => setPhoneTouched(true)}
-                        className={`${fieldCls} pl-[88px] ${
+                        className={`${fieldCls} pl-[84px] ${
                           phoneTouched ? (isPhoneValid ? '!border-emerald-500 focus:!ring-emerald-500/20' : '!border-red-500 focus:!ring-red-500/20') : ''
                         }`}
                       />

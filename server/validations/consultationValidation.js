@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { STATUS_ENUM } from '../models/Consultation.js';
+import { normalizePhone } from '../../src/utils/financialHealthCheck.js';
+import { isValidAccountPhone } from '../../src/utils/phone.js';
 
 export const bookConsultationSchema = z.object({
   fullName: z
@@ -11,8 +13,9 @@ export const bookConsultationSchema = z.object({
     .email('Please provide a valid email address'),
 
   phone: z
-    .string({ error: 'Please enter a valid 10-digit Indian mobile number.' })
-    .regex(/^[6-9][0-9]{9}$/, 'Please enter a valid 10-digit Indian mobile number.'),
+    .string({ error: 'Please enter a valid mobile number.' })
+    .transform(normalizePhone)
+    .refine(isValidAccountPhone, 'Please enter a valid mobile number.'),
 
   city: z.string().optional().default(''),
 

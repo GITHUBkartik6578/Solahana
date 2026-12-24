@@ -1,9 +1,10 @@
 import React, { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { X, Lock, Mail, User, Phone, MapPin, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2, ChevronDown } from 'lucide-react';
-import { isValidEmail, normalizePhone } from '../utils/financialHealthCheck';
-import { COUNTRY_CODES, isValidAccountPhone, toAccountPhone } from '../utils/phone';
+import { X, Lock, Mail, User, Phone, MapPin, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import CountrySelect from './common/CountrySelect';
+import { isValidEmail } from '../utils/financialHealthCheck';
+import { cleanTypedPhone, isValidAccountPhone, phoneErrorMessage, toAccountPhone } from '../utils/phone';
 
 // three.js is only downloaded when someone actually opens this window.
 const AuthScene = lazy(() => import('./auth/AuthScene'));
@@ -93,24 +94,6 @@ function Field({ id, label, icon: Icon, prefix, error, trailing, ...input }) {
         </p>
       )}
     </motion.div>
-  );
-}
-
-/** The dial code in front of the mobile number: shows "+91", opens the list of countries. */
-function CountrySelect({ value, onChange }) {
-  return (
-    <span className="relative flex shrink-0 items-center gap-1 border-r border-[#E4E8F0] pr-2 text-xs font-semibold text-[#0F1F45] focus-within:text-[#2F5BC7]">
-      {value === 'other' ? 'Other' : `+${value}`}
-      <ChevronDown className="h-3 w-3" />
-      <select aria-label="Country code" value={value} onChange={onChange} className="absolute inset-0 w-full cursor-pointer opacity-0">
-        {COUNTRY_CODES.map((country) => (
-          <option key={country.code} value={country.code}>
-            {country.name} (+{country.code})
-          </option>
-        ))}
-        <option value="other">Other country (type the code)</option>
-      </select>
-    </span>
   );
 }
 
@@ -207,10 +190,7 @@ function AuthDialog() {
 
   const edit = (setter, field) => (event) => {
     let { value } = event.target;
-    if (field === 'phone') {
-      const india = signupData.dial === '91';
-      value = (india ? normalizePhone(value) : value).replace(/\D/g, '').slice(0, india ? 10 : 15);
-    }
+    if (field === 'phone') value = cleanTypedPhone(signupData.dial, value);
     setter((data) => ({ ...data, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setAlert(null);
@@ -223,9 +203,7 @@ function AuthDialog() {
     if (!isLogin && data.name.trim().length < 2) found.name = 'Please enter your full name.';
     if (!isValidEmail(data.email)) found.email = 'Please enter a valid email address.';
     const phone = isLogin ? '' : toAccountPhone(data.dial, data.phone);
-    if (!isLogin && !isValidAccountPhone(phone)) {
-      found.phone = data.dial === '91' ? 'Please enter a valid 10-digit mobile number.' : 'Please enter a valid mobile number.';
-    }
+    if (!isLogin && !isValidAccountPhone(phone)) found.phone = phoneErrorMessage(data.dial);
     if (isLogin && !data.password) found.password = 'Please enter your password.';
     if (!isLogin && data.password.length < 8) found.password = 'At least 8 characters.';
     setErrors(found);
@@ -360,8 +338,8 @@ function AuthDialog() {
                         prefix={
                           <CountrySelect
                             value={signupData.dial}
-                            onChange={(event) => {
-                              setSignupData((data) => ({ ...data, dial: event.target.value, phone: '' }));
+                            onChange={(dial) => {
+                              setSignupData((data) => ({ ...data, dial, phone: '' }));
                               setErrors((current) => ({ ...current, phone: undefined }));
                             }}
                           />
