@@ -1,4 +1,4 @@
-import React, { Component, lazy, Suspense, useEffect, useState } from 'react';
+import React, { Component, lazy, Suspense, useEffect, useId, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { X, Lock, Mail, User, Phone, MapPin, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -149,9 +149,14 @@ function SubmitButton({ busy, busyLabel, children }) {
   );
 }
 
-function AuthDialog() {
-  const { authModalTab, closeAuthModal, openAuthModal, login, signup, loading } = useAuth();
-  const isLogin = authModalTab === 'login';
+/**
+ * The sign-in card (3D panel and form), shared by the popup and the /login page.
+ * `onClose` adds the close button; `onDone` runs after the success tick.
+ */
+export function AuthCard({ tab: currentTab, onTab, onDone, onClose, scrollClass = '' }) {
+  const { login, signup, loading } = useAuth();
+  const isLogin = currentTab === 'login';
+  const uid = useId();
 
   const [loginData, setLoginData] = useState(EMPTY_LOGIN);
   const [signupData, setSignupData] = useState(EMPTY_SIGNUP);
@@ -161,31 +166,20 @@ function AuthDialog() {
   const [done, setDone] = useState('');
   const [turn, setTurn] = useState(0);
 
-  useEffect(() => {
-    const onKey = (event) => event.key === 'Escape' && closeAuthModal();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, []);
-
-  // Leave the success tick up briefly, then close.
+  // Leave the success tick up briefly, then move on.
   useEffect(() => {
     if (!done) return undefined;
-    const timer = setTimeout(closeAuthModal, 1300);
+    const timer = setTimeout(onDone, 1300);
     return () => clearTimeout(timer);
   }, [done]);
 
   const switchTab = (tab) => {
-    if (tab === authModalTab) return;
+    if (tab === currentTab) return;
     setErrors({});
     setAlert(null);
     setShowPassword(false);
     setTurn((n) => n + 1);
-    openAuthModal(tab);
+    onTab(tab);
   };
 
   const edit = (setter, field) => (event) => {
@@ -220,19 +214,10 @@ function AuthDialog() {
   const passwordToggle = <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((s) => !s)} />;
 
   return (
-    <motion.div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-    >
-      <div onClick={closeAuthModal} className="absolute inset-0 bg-[#0F1F45]/55 backdrop-blur-md" />
-
       <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-title"
+        role={onClose ? 'dialog' : undefined}
+        aria-modal={onClose ? true : undefined}
+        aria-labelledby={`${uid}title`}
         initial={{ opacity: 0, scale: 0.92, y: 28, rotateX: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 16 }}
@@ -240,7 +225,7 @@ function AuthDialog() {
         style={{ transformPerspective: 1200 }}
         className="relative w-full max-w-md overflow-hidden rounded-3xl bg-[#FDFBF8] text-left shadow-[0_40px_90px_-30px_rgba(5,12,35,0.8)] md:max-w-[880px]"
       >
-        <div className="grid max-h-[calc(100dvh-24px)] overflow-y-auto md:grid-cols-[0.85fr_1.15fr]">
+        <div className={`grid md:grid-cols-[0.85fr_1.15fr] ${scrollClass}`}>
           {/* 3D panel */}
           <div className="relative h-36 overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#243E86_0%,#132453_55%,#0A1533_100%)] md:h-auto md:min-h-[520px]">
             <SceneBoundary>
@@ -265,7 +250,7 @@ function AuthDialog() {
               <ShieldCheck className="h-4 w-4" />
               <span className="font-mono text-[11px] uppercase tracking-wider">Solahana Secure Auth</span>
             </div>
-            <h2 id="auth-title" className="font-serif-luxury pr-8 text-[22px] font-bold leading-snug text-[#0F1F45]">
+            <h2 id={`${uid}title`} className="font-serif-luxury pr-8 text-[22px] font-bold leading-snug text-[#0F1F45]">
               {isLogin ? 'Welcome Back to Solahana' : 'Create Your Solahana Account'}
             </h2>
 
@@ -275,13 +260,13 @@ function AuthDialog() {
                   key={tab}
                   type="button"
                   onClick={() => switchTab(tab)}
-                  aria-pressed={authModalTab === tab}
+                  aria-pressed={currentTab === tab}
                   className="relative flex-1 cursor-pointer rounded-xl py-2 text-xs font-bold transition-transform active:scale-95"
                 >
-                  {authModalTab === tab && (
-                    <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-xl border border-[#3A57A8] bg-gradient-to-b from-[#2B478F] to-[#132453] shadow-[0_3px_0_#0A1533,0_8px_14px_-6px_rgba(10,21,51,0.7),inset_0_1px_0_rgba(255,255,255,0.25)]" transition={{ type: 'spring', stiffness: 380, damping: 30 }} />
+                  {currentTab === tab && (
+                    <motion.span layoutId={`${uid}tab`} className="absolute inset-0 rounded-xl border border-[#3A57A8] bg-gradient-to-b from-[#2B478F] to-[#132453] shadow-[0_3px_0_#0A1533,0_8px_14px_-6px_rgba(10,21,51,0.7),inset_0_1px_0_rgba(255,255,255,0.25)]" transition={{ type: 'spring', stiffness: 380, damping: 30 }} />
                   )}
-                  <span className={`relative transition-colors ${authModalTab === tab ? 'text-white' : 'text-[#5B6B84]'}`}>{label}</span>
+                  <span className={`relative transition-colors ${currentTab === tab ? 'text-white' : 'text-[#5B6B84]'}`}>{label}</span>
                 </button>
               ))}
             </div>
@@ -305,7 +290,7 @@ function AuthDialog() {
 
             <AnimatePresence mode="wait" initial={false}>
               <motion.form
-                key={authModalTab}
+                key={currentTab}
                 noValidate
                 onSubmit={submit}
                 initial={{ opacity: 0, x: isLogin ? -30 : 30 }}
@@ -317,8 +302,8 @@ function AuthDialog() {
                 <motion.div variants={list} initial="hidden" animate="show" className="space-y-3">
                   {isLogin ? (
                     <>
-                      <Field id="login-email" label="Email Address" icon={Mail} type="email" autoComplete="email" placeholder="name@domain.com" value={loginData.email} onChange={edit(setLoginData, 'email')} error={errors.email} />
-                      <Field id="login-password" label="Password" icon={Lock} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" value={loginData.password} onChange={edit(setLoginData, 'password')} error={errors.password} trailing={passwordToggle} />
+                      <Field id={`${uid}login-email`} label="Email Address" icon={Mail} type="email" autoComplete="email" placeholder="name@domain.com" value={loginData.email} onChange={edit(setLoginData, 'email')} error={errors.email} />
+                      <Field id={`${uid}login-password`} label="Password" icon={Lock} type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" value={loginData.password} onChange={edit(setLoginData, 'password')} error={errors.password} trailing={passwordToggle} />
                       <SubmitButton busy={loading} busyLabel="Authenticating...">Log In to Account</SubmitButton>
                       <motion.p variants={item} className="flex flex-wrap items-center justify-center gap-2 pb-1 text-xs text-[#5B6B84]">
                         New to Solahana?
@@ -329,10 +314,10 @@ function AuthDialog() {
                     </>
                   ) : (
                     <>
-                      <Field id="signup-name" label="Full Name *" icon={User} type="text" autoComplete="name" placeholder="e.g. Vikramaditya Sharma" value={signupData.name} onChange={edit(setSignupData, 'name')} error={errors.name} />
-                      <Field id="signup-email" label="Email Address *" icon={Mail} type="email" autoComplete="email" placeholder="vikram@domain.com" value={signupData.email} onChange={edit(setSignupData, 'email')} error={errors.email} />
+                      <Field id={`${uid}signup-name`} label="Full Name *" icon={User} type="text" autoComplete="name" placeholder="e.g. Vikramaditya Sharma" value={signupData.name} onChange={edit(setSignupData, 'name')} error={errors.name} />
+                      <Field id={`${uid}signup-email`} label="Email Address *" icon={Mail} type="email" autoComplete="email" placeholder="vikram@domain.com" value={signupData.email} onChange={edit(setSignupData, 'email')} error={errors.email} />
                       <Field
-                        id="signup-phone"
+                        id={`${uid}signup-phone`}
                         label="Mobile Number *"
                         icon={Phone}
                         prefix={
@@ -360,12 +345,12 @@ function AuthDialog() {
                       />
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
-                          <Field id="signup-password" label="Password *" icon={Lock} type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Min 8 characters" value={signupData.password} onChange={edit(setSignupData, 'password')} error={errors.password} trailing={passwordToggle} />
+                          <Field id={`${uid}signup-password`} label="Password *" icon={Lock} type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Min 8 characters" value={signupData.password} onChange={edit(setSignupData, 'password')} error={errors.password} trailing={passwordToggle} />
                           <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#E4E8F0]">
                             <motion.div className={`h-full ${strength === 1 ? 'bg-emerald-500' : 'bg-[#C9A04F]'}`} initial={false} animate={{ width: `${strength * 100}%` }} />
                           </div>
                         </div>
-                        <Field id="signup-city" label="City (Optional)" icon={MapPin} type="text" autoComplete="address-level2" placeholder="e.g. Mumbai" value={signupData.city} onChange={edit(setSignupData, 'city')} />
+                        <Field id={`${uid}signup-city`} label="City (Optional)" icon={MapPin} type="text" autoComplete="address-level2" placeholder="e.g. Mumbai" value={signupData.city} onChange={edit(setSignupData, 'city')} />
                       </div>
                       <SubmitButton busy={loading} busyLabel="Creating Account...">Register &amp; Start Planning</SubmitButton>
                     </>
@@ -387,12 +372,47 @@ function AuthDialog() {
           </div>
         </div>
 
-        <div className="absolute right-4 top-4">
-          <PressButton type="button" onClick={closeAuthModal} aria-label="Close" lift={1} sink={2} className={`${ROUND_KEY} group h-8 w-8`}>
-            <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
-          </PressButton>
-        </div>
+        {onClose && (
+          <div className="absolute right-4 top-4">
+            <PressButton type="button" onClick={onClose} aria-label="Close" lift={1} sink={2} className={`${ROUND_KEY} group h-8 w-8`}>
+              <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
+            </PressButton>
+          </div>
+        )}
       </motion.div>
+  );
+}
+
+function AuthDialog() {
+  const { authModalTab, closeAuthModal, openAuthModal } = useAuth();
+
+  useEffect(() => {
+    const onKey = (event) => event.key === 'Escape' && closeAuthModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <div onClick={closeAuthModal} className="absolute inset-0 bg-[#0F1F45]/55 backdrop-blur-md" />
+      <AuthCard
+        tab={authModalTab}
+        onTab={openAuthModal}
+        onDone={closeAuthModal}
+        onClose={closeAuthModal}
+        scrollClass="max-h-[calc(100dvh-24px)] overflow-y-auto"
+      />
     </motion.div>
   );
 }
