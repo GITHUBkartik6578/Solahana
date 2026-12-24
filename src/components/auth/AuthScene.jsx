@@ -9,6 +9,7 @@ import {
   DirectionalLight,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   PCFShadowMap,
   PerspectiveCamera,
@@ -24,6 +25,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import emblemUrl from '../../assets/solahana-o.png';
 
 const FLOOR = -1.75;
 const STACK_SCALE = 0.5;
@@ -66,6 +68,33 @@ function faceTexture({ field, raised, soft }) {
   return new CanvasTexture(canvas);
 }
 
+/** The "O" of the SOLAHANA logo on a cream face. The background is drawn at once, the emblem when it has loaded. */
+function emblemTexture() {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const background = ctx.createRadialGradient(size * 0.4, size * 0.35, 0, size / 2, size / 2, size * 0.55);
+  background.addColorStop(0, '#ffffff');
+  background.addColorStop(1, '#f3ead6');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+
+  const image = new Image();
+  image.onload = () => {
+    const height = size * 0.74;
+    const width = height * (image.width / image.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+    texture.needsUpdate = true;
+    texture.userData.onReady?.();
+  };
+  image.src = emblemUrl;
+  return texture;
+}
+
 /** A coin's edge with real milled ridges, facing +z with radius 1. */
 function edgeGeometry() {
   const ridges = 90;
@@ -84,8 +113,8 @@ function edgeGeometry() {
 }
 
 /**
- * The 3D panel of the sign-in window: gold coins fall, bounce and settle into rising stacks while a large ₹ coin turns
- * above them. `turn` changes when the person switches between Log In and Register, which drops the coins again.
+ * The 3D panel of the sign-in window: gold coins fall, bounce and settle into rising stacks while a medallion with the
+ * logo's "O" turns above them. `turn` changes when the person switches between Log In and Register, which drops the coins again.
  * If WebGL is not available the canvas simply stays empty over the panel's gradient.
  */
 export default function AuthScene({ turn = 0 }) {
@@ -180,9 +209,15 @@ export default function AuthScene({ turn = 0 }) {
       return coin;
     };
 
-    // The large coin that turns above the stacks.
+    // The large medallion above the stacks carries the logo's "O", in its own colours (no lighting or tone mapping).
+    const emblem = keep(emblemTexture());
+    emblem.anisotropy = colour.anisotropy;
+    const emblemMaterial = keep(new MeshBasicMaterial({ map: emblem, toneMapped: false }));
     const hero = makeCoin();
-    hero.scale.setScalar(0.86);
+    hero.children.filter((part) => part.geometry === disc).forEach((face) => {
+      face.material = emblemMaterial;
+    });
+    hero.scale.setScalar(0.98);
     scene.add(hero);
 
     // Coins in the stacks: lying flat inside a holder, so the holder can rock when it lands.
@@ -283,7 +318,7 @@ export default function AuthScene({ turn = 0 }) {
 
       spin *= 0.94;
       hero.position.set(-0.62, 0.95 + (still ? 0 : Math.sin(t * 1.2) * 0.08), 0);
-      hero.rotation.set(-0.08, still ? -0.35 : Math.sin(t * 0.7) * 0.7 - spin, 0.06);
+      hero.rotation.set(-0.06, still ? -0.2 : Math.sin(t * 0.7) * 0.42 - spin, 0);
 
       eased.x += (pointer.x - eased.x) * 0.04;
       eased.y += (pointer.y - eased.y) * 0.04;
@@ -308,6 +343,8 @@ export default function AuthScene({ turn = 0 }) {
       camera.updateProjectionMatrix();
       if (still) frame(0);
     };
+    // With motion turned off nothing redraws by itself, so draw again once the emblem arrives.
+    if (still) emblem.userData.onReady = () => frame(0);
     const observer = new ResizeObserver(resize);
     observer.observe(mount);
     resize();
