@@ -19,6 +19,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import consultationService from '../../services/consultationService';
+import { isValidMobile, normalizePhone } from '../../utils/financialHealthCheck';
 
 const goals = [
   'Retirement Planning',
@@ -46,7 +47,7 @@ export const BookConsultationForm = () => {
   const [formData, setFormData] = useState({
     fullName: user ? user.name : '',
     email: user ? user.email : '',
-    phone: user ? user.phone : '',
+    phone: isValidMobile(user?.phone) ? normalizePhone(user.phone) : '',
     city: user ? user.city : '',
     goal: 'Retirement Planning',
     consultationMode: 'Video Call',

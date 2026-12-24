@@ -1,14 +1,15 @@
 import { z } from 'zod';
-import { isValidMobile, normalizePhone } from '../../src/utils/financialHealthCheck.js';
+import { normalizePhone } from '../../src/utils/financialHealthCheck.js';
+import { isValidAccountPhone } from '../../src/utils/phone.js';
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters long'),
   email: z.string().email('Please provide a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
   phone: z
-    .string({ error: 'Please enter a valid 10-digit mobile number.' })
+    .string({ error: 'Please enter a valid mobile number.' })
     .transform(normalizePhone)
-    .refine(isValidMobile, 'Please enter a valid 10-digit mobile number.'),
+    .refine(isValidAccountPhone, 'Please enter a valid mobile number.'),
   city: z.string().optional(),
 });
 

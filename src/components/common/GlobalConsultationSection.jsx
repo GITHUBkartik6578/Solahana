@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import consultationService from '../../services/consultationService';
+import { isValidMobile, normalizePhone } from '../../utils/financialHealthCheck';
 
 const planningInterests = [
   'Financial Planning',
@@ -33,7 +34,7 @@ export default function GlobalConsultationSection() {
 
   const [formData, setFormData] = useState({
     fullName: user ? user.name : '',
-    phone: user ? user.phone : '',
+    phone: isValidMobile(user?.phone) ? normalizePhone(user.phone) : '',
     email: user ? user.email : '',
     city: user ? user.city : '',
     goal: 'Financial Planning',

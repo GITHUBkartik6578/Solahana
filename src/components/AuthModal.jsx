@@ -1,8 +1,9 @@
 import React, { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { X, Lock, Mail, User, Phone, MapPin, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { isValidEmail, isValidMobile, normalizePhone } from '../utils/financialHealthCheck';
+import { X, Lock, Mail, User, Phone, MapPin, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2, ChevronDown } from 'lucide-react';
+import { isValidEmail, normalizePhone } from '../utils/financialHealthCheck';
+import { COUNTRY_CODES, isValidAccountPhone, toAccountPhone } from '../utils/phone';
 
 // three.js is only downloaded when someone actually opens this window.
 const AuthScene = lazy(() => import('./auth/AuthScene'));
@@ -19,7 +20,7 @@ class SceneBoundary extends Component {
 }
 
 const EMPTY_LOGIN = { email: '', password: '' };
-const EMPTY_SIGNUP = { name: '', email: '', phone: '', city: '', password: '' };
+const EMPTY_SIGNUP = { name: '', email: '', dial: '91', phone: '', city: '', password: '' };
 
 const list = { hidden: {}, show: { transition: { staggerChildren: 0.05, delayChildren: 0.05 } } };
 const item = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.3 } } };
@@ -76,7 +77,7 @@ function Field({ id, label, icon: Icon, prefix, error, trailing, ...input }) {
         }`}
       >
         <Icon className="h-4 w-4 shrink-0 text-[#94A3B8] transition-all duration-200 group-focus-within:scale-110 group-focus-within:text-[#C9A04F]" />
-        {prefix && <span className="border-r border-[#E4E8F0] pr-2 text-xs font-semibold text-[#0F1F45]">{prefix}</span>}
+        {prefix}
         <input
           id={id}
           aria-invalid={error ? true : undefined}
@@ -92,6 +93,24 @@ function Field({ id, label, icon: Icon, prefix, error, trailing, ...input }) {
         </p>
       )}
     </motion.div>
+  );
+}
+
+/** The dial code in front of the mobile number: shows "+91", opens the list of countries. */
+function CountrySelect({ value, onChange }) {
+  return (
+    <span className="relative flex shrink-0 items-center gap-1 border-r border-[#E4E8F0] pr-2 text-xs font-semibold text-[#0F1F45] focus-within:text-[#2F5BC7]">
+      {value === 'other' ? 'Other' : `+${value}`}
+      <ChevronDown className="h-3 w-3" />
+      <select aria-label="Country code" value={value} onChange={onChange} className="absolute inset-0 w-full cursor-pointer opacity-0">
+        {COUNTRY_CODES.map((country) => (
+          <option key={country.code} value={country.code}>
+            {country.name} (+{country.code})
+          </option>
+        ))}
+        <option value="other">Other country (type the code)</option>
+      </select>
+    </span>
   );
 }
 
@@ -188,7 +207,10 @@ function AuthDialog() {
 
   const edit = (setter, field) => (event) => {
     let { value } = event.target;
-    if (field === 'phone') value = normalizePhone(value).replace(/\D/g, '').slice(0, 10);
+    if (field === 'phone') {
+      const india = signupData.dial === '91';
+      value = (india ? normalizePhone(value) : value).replace(/\D/g, '').slice(0, india ? 10 : 15);
+    }
     setter((data) => ({ ...data, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setAlert(null);
@@ -200,14 +222,18 @@ function AuthDialog() {
     const found = {};
     if (!isLogin && data.name.trim().length < 2) found.name = 'Please enter your full name.';
     if (!isValidEmail(data.email)) found.email = 'Please enter a valid email address.';
-    if (!isLogin && !isValidMobile(data.phone)) found.phone = 'Please enter a valid 10-digit mobile number.';
+    const phone = isLogin ? '' : toAccountPhone(data.dial, data.phone);
+    if (!isLogin && !isValidAccountPhone(phone)) {
+      found.phone = data.dial === '91' ? 'Please enter a valid 10-digit mobile number.' : 'Please enter a valid mobile number.';
+    }
     if (isLogin && !data.password) found.password = 'Please enter your password.';
     if (!isLogin && data.password.length < 8) found.password = 'At least 8 characters.';
     setErrors(found);
     setAlert(null);
     if (Object.keys(found).length) return;
 
-    const result = isLogin ? await login({ ...data, isAdminLogin: false }) : await signup(data);
+    const { dial, ...account } = data;
+    const result = isLogin ? await login({ ...data, isAdminLogin: false }) : await signup({ ...account, phone });
     if (result.success) setDone(result.message);
     else setAlert(result.message);
   };
@@ -331,16 +357,24 @@ function AuthDialog() {
                         id="signup-phone"
                         label="Mobile Number *"
                         icon={Phone}
-                        prefix="+91"
+                        prefix={
+                          <CountrySelect
+                            value={signupData.dial}
+                            onChange={(event) => {
+                              setSignupData((data) => ({ ...data, dial: event.target.value, phone: '' }));
+                              setErrors((current) => ({ ...current, phone: undefined }));
+                            }}
+                          />
+                        }
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel-national"
-                        placeholder="98765 43210"
+                        placeholder={signupData.dial === '91' ? '98765 43210' : signupData.dial === 'other' ? 'Country code + number' : 'Mobile number'}
                         required
                         value={signupData.phone}
                         onChange={edit(setSignupData, 'phone')}
                         error={errors.phone}
-                        trailing={isValidMobile(signupData.phone) && (
+                        trailing={isValidAccountPhone(toAccountPhone(signupData.dial, signupData.phone)) && (
                           <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}>
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                           </motion.span>
