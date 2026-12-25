@@ -60,6 +60,20 @@ function BannerHero({ cfg }) {
       src={artFile(b.file)}
       alt={b.alt}
       ratio={b.ratio}
+      overlay={
+        b.trustRow && (
+          <ul className="absolute bottom-[18px] left-[-9px] flex gap-7">
+            {cfg.trust.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex max-w-[190px] items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E2B24E]/60 text-[#E2B24E]">
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                </span>
+                <span className="text-[12px] font-semibold leading-snug text-slate-100">{label}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      }
       hotspots={[
         { label: cfg.primaryCta, onClick: goCalc, style: b.primary },
         { label: 'Request a Private Consultation', onClick: () => consult(cfg), style: b.secondary },
@@ -395,7 +409,12 @@ export function PlanningTop({ config, pillarsId }) {
           </div>
         </>
       ) : (
-        <Hero cfg={config} />
+        <>
+          {config.banner && <BannerHero cfg={config} />}
+          <div className={config.banner ? 'sm:hidden any-pointer-fine:hidden' : undefined}>
+            <Hero cfg={config} />
+          </div>
+        </>
       )}
       {config.PhilosophySection ? <config.PhilosophySection cfg={config} /> : <Philosophy cfg={config} />}
       {/* a page may bring its own versions of these two sections (config.PillarsSection / StewardshipSection) */}

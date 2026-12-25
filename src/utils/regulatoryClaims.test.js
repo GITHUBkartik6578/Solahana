@@ -299,12 +299,13 @@ describe('the two live-text sections applied after review: /about Standard and t
     expect(std).toContain('Please check each provider’s registration with the regulator before you invest.');
   });
 
-  it('the risk page uses the live-text hero (no banner entry) and neutral badges, and no longer says "regulated partners" or "100% client-aligned"', () => {
+  it('the risk page uses the reviewed banner picture and neutral badges, and no longer says "regulated partners" or "100% client-aligned"', () => {
     const planning = read(`${root}src/data/planningPages.js`);
     const start = planning.indexOf('export const RISK_PAGE');
     const risk = planning.slice(start, planning.indexOf('philosophy:', start));
-    expect(risk).not.toMatch(/banner:\s*\{/);
-    expect(risk).not.toContain('risk-banner');
+    // The picture carries its own words, which no text search can read. They were checked by eye: they match the page's approved
+    // copy (the old "master blueprint remains unshakeable" sentence is repainted). A changed picture must be checked again.
+    expect(createHash('sha256').update(readFileSync(`${root}src/assets/planning/risk-banner.webp`)).digest('hex')).toBe('3f6021c83b3edf3425060b1545e0aa24cbd6e3765518138d282d61507efd4154');
     expect(risk).not.toContain('CLIENT_ALIGNED');
     expect(risk).not.toContain('REGULATED');
     expect(risk).toContain("label: 'Goal-Based Planning Framework'");

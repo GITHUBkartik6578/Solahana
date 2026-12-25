@@ -65,6 +65,7 @@ export function ScaledOverlay({ designWidth = 1440, className = '', children }) 
     const el = outer.current;
     if (!el) return undefined;
     const measure = () => {
+      if (!el.clientWidth) return; // hidden (display: none): nothing to scale, and 0 / 0 is not a height
       const scale = el.clientWidth / designWidth;
       const height = el.clientHeight / scale;
       setView((v) => (v.scale === scale && v.height === height ? v : { scale, height }));

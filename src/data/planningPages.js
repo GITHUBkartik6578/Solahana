@@ -249,6 +249,15 @@ export const RISK_PAGE = {
   id: 'risk',
   art: 'risk',
   heroAspect: 996 / 892,
+  // tablet and desktop: one full-width picture with its words and buttons drawn in (phones keep the live-text hero)
+  banner: {
+    file: 'risk-banner',
+    alt: 'Risk Management. Comprehensive Risk Architecture. Shielding your wealth from the unforeseen.',
+    ratio: 1600 / 720,
+    trustRow: true,
+    primary: { left: '3.5%', top: '77.9%', width: '20.6%', height: '9.3%' },
+    secondary: { left: '25.2%', top: '77.9%', width: '23.3%', height: '9.3%' },
+  },
   taglineBox: null,
   pillarBadge: true,
   goal: 'Risk Management',
